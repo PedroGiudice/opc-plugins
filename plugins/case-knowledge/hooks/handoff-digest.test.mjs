@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  buildHookOutput, daysSince, fetchHandoff, formatDigest,
+  buildHookOutput, caseRoot, daysSince, fetchHandoff, formatDigest,
   readState, samePath, statePath, writeState,
 } from "./handoff-digest.mjs";
 
@@ -84,6 +84,32 @@ test("formatDigest: origem irreconhecivel ganha rotulo generico", () => {
   const s = { ...SESS_ANA, repo_path: "D:\\estranho\\caso" };
   const out = formatDigest("x", [s], "/home/opc/outro");
   assert.match(out, /origem desconhecida/);
+});
+
+// ---------------------------------------------------------------------------
+// caseRoot
+
+test("caseRoot: subpasta do caso resolve para a raiz do caso", () => {
+  assert.equal(
+    caseRoot("/home/u/cases/salesforce-erica/contestacao/v2", "/home/u/cases"),
+    "/home/u/cases/salesforce-erica",
+  );
+  assert.equal(
+    caseRoot("/home/u/cases/salesforce-erica", "/home/u/cases/"),
+    "/home/u/cases/salesforce-erica",
+  );
+});
+
+test("caseRoot: Windows preserva separador e caixa do cwd", () => {
+  assert.equal(
+    caseRoot("C:\\Users\\Erica\\cases\\Caso-X\\contestacao", "c:\\users\\erica\\cases"),
+    "C:\\Users\\Erica\\cases\\Caso-X",
+  );
+});
+
+test("caseRoot: fora da base ou na propria base -> null", () => {
+  assert.equal(caseRoot("/tmp/outro", "/home/u/cases"), null);
+  assert.equal(caseRoot("/home/u/cases", "/home/u/cases"), null);
 });
 
 // ---------------------------------------------------------------------------

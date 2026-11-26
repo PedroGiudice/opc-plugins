@@ -5,7 +5,8 @@
  * "Desde a sua ultima sessao neste caso": sessoes recentes de OUTRAS origens
  * (maquinas/advogados) gravadas na memoria do caso, com data, origem e tema
  * (trecho mais substantivo da sessao). A marca de "ultima vez" e local por caso
- * (`<caso>/.claude/handoff-state.json`); sem marca, janela de 7 dias.
+ * (`<raiz do caso>/.claude/handoff-state.json`, mesmo com a sessao parada
+ * numa subpasta); sem marca, janela de 7 dias.
  *
  * Degrade TOTAL: qualquer falha (sem credencial, 401, timeout, daemon fora)
  * -> `{}` sem output, nunca trava a abertura da sessao. O estado so avanca
@@ -76,6 +77,21 @@ export function formatDigest(slug, sessions, cwd) {
     lines.push(`- ${dia} ${quem} (${s.turns ?? "?"} turnos): ${tema}`);
   }
   return lines.join("\n");
+}
+
+/**
+ * Raiz do caso a partir de qualquer pasta dentro dele; null fora da base.
+ * O `cwd` do hook e a pasta CORRENTE da sessao, nao a de abertura: depois de
+ * um `cd` para uma subpasta, o SessionStart de retomada/compactacao chega com
+ * a subpasta. Sem isto a marca era gravada em `<subpasta>/.claude/` (pastinha
+ * solta no meio dos documentos e marca paralela a da raiz).
+ * Fatia o proprio cwd (preserva separador e caixa do Windows).
+ */
+export function caseRoot(cwd, base = CASES_BASE) {
+  const slug = caseSlugFromCwd(cwd, base);
+  if (!slug) return null;
+  const baseLen = base.replace(/[\\/]+$/, "").length;
+  return cwd.slice(0, baseLen + 1 + slug.length);
 }
 
 export function statePath(cwd) {
@@ -153,12 +169,14 @@ async function main() {
       return p;
     }
   };
-  const cwd = physical(rawCwd);
-  const slug = caseSlugFromCwd(cwd, physical(CASES_BASE));
+  const base = physical(CASES_BASE);
+  const slug = caseSlugFromCwd(physical(rawCwd), base);
   if (!slug) {
     console.log("{}");
     return;
   }
+  // Daqui em diante `cwd` e a RAIZ do caso (marca, repo_path e filtro de origem).
+  const cwd = caseRoot(physical(rawCwd), base);
   const state = readState(cwd);
   const days = daysSince(state.last_digest_ts);
   const sessions = await fetchHandoff(cwd, days);
